@@ -1,0 +1,133 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { categories, demoProducts, formatPrice, Product } from "@/lib/products";
+import { ecommerceEvent, trackEvent } from "@/lib/analytics";
+
+type CartLine = { product: Product; quantity: number };
+type CatalogResponse = { mode: "demo" | "database"; products: Product[] };
+const LOCAL_PRODUCTS = "nexo-products";
+
+function visualEmoji(visual: string) {
+  if (visual.includes("laptop")) return "▰";
+  if (visual.includes("tablet")) return "▯";
+  if (visual.includes("audio")) return "◖◗";
+  if (visual.includes("watch")) return "◉";
+  return "▯";
+}
+
+export default function StorePage() {
+  const [products, setProducts] = useState<Product[]>(demoProducts);
+  const [mode, setMode] = useState<"demo" | "database">("demo");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("Todos");
+  const [cart, setCart] = useState<Record<string, CartLine>>({});
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [purchaseDone, setPurchaseDone] = useState(false);
+
+  useEffect(() => {
+    const cartSaved = localStorage.getItem("nexo-cart");
+    if (cartSaved) setCart(JSON.parse(cartSaved));
+    fetch("/api/products").then((r) => r.json()).then((data: CatalogResponse) => {
+      setMode(data.mode);
+      const localProducts = localStorage.getItem(LOCAL_PRODUCTS);
+      setProducts(data.mode === "demo" && localProducts ? JSON.parse(localProducts) : data.products);
+      if (!sessionStorage.getItem("nexo-list-viewed")) {
+        sessionStorage.setItem("nexo-list-viewed", "1");
+        trackEvent("view_item_list", { item_list_name: "Catálogo principal" });
+      }
+    }).catch(() => setProducts(demoProducts));
+  }, []);
+
+  const filteredProducts = useMemo(() => products.filter((product) => {
+    const matchesCategory = category === "Todos" || product.category === category;
+    const matchesQuery = `${product.name} ${product.category} ${product.description}`.toLowerCase().includes(query.toLowerCase());
+    return matchesCategory && matchesQuery;
+  }), [products, category, query]);
+
+  const lines = Object.values(cart);
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
+
+  function persistCart(next: Record<string, CartLine>) {
+    setCart(next);
+    localStorage.setItem("nexo-cart", JSON.stringify(next));
+  }
+
+  function addToCart(product: Product) {
+    const next = { ...cart };
+    next[product.id] = { product, quantity: (next[product.id]?.quantity || 0) + 1 };
+    persistCart(next);
+    const item = { item_id: product.id, item_name: product.name, item_category: product.category, price: product.price, quantity: 1 };
+    ecommerceEvent("add_to_cart", [item], product.price);
+    trackEvent("intencion_compra", { product_id: product.id, product_name: product.name });
+    setCartOpen(true);
+  }
+
+  function removeLine(id: string) {
+    const next = { ...cart };
+    delete next[id];
+    persistCart(next);
+  }
+
+  function startCheckout() {
+    if (!lines.length) return;
+    setCartOpen(false);
+    setCheckoutOpen(true);
+    setPurchaseDone(false);
+    ecommerceEvent("begin_checkout", lines.map(({ product, quantity }) => ({ item_id: product.id, item_name: product.name, item_category: product.category, price: product.price, quantity })), subtotal);
+  }
+
+  function completeDemoPurchase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const orderId = `DEMO-${Date.now().toString().slice(-6)}`;
+    trackEvent("demo_purchase", { transaction_id: orderId, value: subtotal, currency: "PEN", demo: true });
+    const orders = JSON.parse(localStorage.getItem("nexo-orders") || "[]") as Array<{ id: string; total: number; createdAt: string; quantity: number }>;
+    orders.push({ id: orderId, total: subtotal, createdAt: new Date().toISOString(), quantity: itemCount });
+    localStorage.setItem("nexo-orders", JSON.stringify(orders));
+    persistCart({});
+    setPurchaseDone(true);
+  }
+
+  function searchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    trackEvent("search", { search_term: query });
+  }
+
+  return <main>
+    <div className="announcement">Envío gratis en compras demostrativas desde S/ 500 <span>·</span> Atención por WhatsApp</div>
+    <header className="site-header">
+      <Link className="brand" href="/" aria-label="Nexo, inicio"><span className="brand-mark">n.</span><span>NEXO</span></Link>
+      <nav className="main-nav"><a href="#catalogo">Catálogo</a><a href="#beneficios">Experiencia</a><Link href="/dashboard">Analítica</Link></nav>
+      <div className="header-actions"><Link href="/admin" className="admin-link">Administrar</Link><button className="cart-button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${itemCount} artículos`}>Bolsa <span>{itemCount}</span></button></div>
+    </header>
+
+    <section className="hero">
+      <div className="hero-copy"><p className="eyebrow">TECNOLOGÍA CON INTENCIÓN</p><h1>Lo que imaginas.<br /><span>Ahora más cerca.</span></h1><p className="hero-description">Descubre una selección de productos Apple para estudiar, crear y conectar. Asesoría cercana, compra simple.</p><div className="hero-actions"><a className="button button-dark" href="#catalogo">Explorar productos <span>↗</span></a><p>Precios de demostración en soles</p></div><div className="hero-proof"><span>✦ Selección curada</span><span>◷ Entrega coordinada</span><span>⌁ Soporte humano</span></div></div>
+      <div className="hero-art" aria-label="Composición ilustrada de dispositivos" role="img"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="device device-laptop"><div className="laptop-screen"><span>N</span><small>CREA · CONECTA · AVANZA</small></div><div className="laptop-base"/></div><div className="device device-phone"><div className="phone-island"/><div className="phone-glow">N</div><div className="phone-bottom">NEXO SELECT</div></div><div className="hero-caption"><span>01 / SELECCIÓN</span><b>Diseñados para hacer más.</b></div></div>
+    </section>
+
+    <section className="benefit-strip" id="beneficios"><div><span>01</span><b>Compra con asesoría</b><small>Te ayudamos a elegir el equipo ideal.</small></div><div><span>02</span><b>Opciones flexibles</b><small>Revisa alternativas para cada necesidad.</small></div><div><span>03</span><b>Una experiencia clara</b><small>Información y soporte en cada paso.</small></div></section>
+
+    <section className="catalog-section" id="catalogo">
+      <div className="section-heading"><div><p className="eyebrow">NEXO SELECT · COLECCIÓN 01</p><h2>Encuentra tu próximo favorito.</h2></div><p>Productos cuidadosamente seleccionados<br />para cada forma de crear.</p></div>
+      <div className="catalog-controls"><div className="category-tabs">{categories.map((item) => <button key={item} onClick={() => setCategory(item)} className={category === item ? "category-tab selected" : "category-tab"}>{item}</button>)}</div><form className="search-box" onSubmit={searchSubmit}><span>⌕</span><input aria-label="Buscar productos" placeholder="Buscar productos" value={query} onChange={(e) => setQuery(e.target.value)} /><button aria-label="Buscar">↵</button></form></div>
+      <div className="product-grid">{filteredProducts.map((product, index) => <article className="product-card" key={product.id}>
+        <button className={`product-visual visual-${product.visual.split(" ")[0]}`} onClick={() => ecommerceEvent("view_item", [{ item_id: product.id, item_name: product.name, item_category: product.category, price: product.price, quantity: 1 }], product.price)} aria-label={`Ver ${product.name}`}><span className="product-number">0{index + 1}</span><span className={`product-shape shape-${product.visual.split(" ")[0]} ${product.visual.includes("dark") ? "shape-dark" : ""}`}>{visualEmoji(product.visual)}</span><span className="visual-caption">NEXO SELECT</span></button>
+        <div className="product-info"><div className="product-meta"><span>{product.category}</span><span>{product.stock > 0 ? "Disponible" : "Agotado"}</span></div><h3>{product.name}</h3><p>{product.description}</p><div className="product-buy"><strong>{formatPrice(product.price)}</strong><button disabled={product.stock <= 0} onClick={() => addToCart(product)} aria-label={`Agregar ${product.name} a la bolsa`}>Añadir <span>＋</span></button></div></div>
+      </article>)}</div>
+      {filteredProducts.length === 0 && <div className="empty-state"><span>⌕</span><h3>No encontramos ese producto</h3><p>Prueba otra búsqueda o categoría.</p></div>}
+    </section>
+
+    <section className="story-band"><div className="story-index">NEXO / 02</div><div><p className="eyebrow">TECNOLOGÍA QUE ACOMPAÑA</p><h2>Las buenas ideas<br />merecen buenas herramientas.</h2></div><p>Un espacio para descubrir productos, comparar opciones y elegir con confianza. Estamos aquí para ayudarte en cada paso.</p></section>
+    <section className="newsletter"><div><p className="eyebrow">UN POCO DE INSPIRACIÓN</p><h2>Ideas frescas.<br /><span>Directo a tu correo.</span></h2><p>Novedades, guías y recomendaciones para sacarle más provecho a tu tecnología.</p></div><form onSubmit={(e) => { e.preventDefault(); trackEvent("generate_lead", { method: "newsletter" }); alert("¡Gracias! Esta suscripción es una demostración."); }}><label htmlFor="email">Tu correo electrónico</label><div><input id="email" type="email" placeholder="hola@ejemplo.com" required /><button aria-label="Suscribirme">→</button></div><small>Al suscribirte, aceptas recibir novedades de Nexo.</small></form></section>
+
+    <footer className="site-footer"><Link className="brand" href="/"><span className="brand-mark">n.</span><span>NEXO</span></Link><p>Una selección de tecnología para tus ideas.</p><div><a href="#catalogo">Catálogo</a><Link href="/dashboard">Analítica</Link><Link href="/admin">Administración</Link></div><small>© 2026 Nexo. Proyecto académico de e-business.</small><small className="disclaimer">Nexo es una tienda demostrativa independiente y no está afiliada, patrocinada ni autorizada por Apple Inc. Apple y sus productos son marcas de sus respectivos titulares. Precios y disponibilidad son referenciales.</small></footer>
+
+    {cartOpen && <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setCartOpen(false); }}><aside className="cart-drawer"><div className="drawer-head"><div><p className="eyebrow">TU SELECCIÓN</p><h2>Bolsa <span>({itemCount})</span></h2></div><button className="close-button" onClick={() => setCartOpen(false)} aria-label="Cerrar bolsa">×</button></div>{lines.length ? <><div className="cart-lines">{lines.map(({ product, quantity }) => <div className="cart-line" key={product.id}><div className={`cart-thumb visual-${product.visual.split(" ")[0]}`}><span>{visualEmoji(product.visual)}</span></div><div className="cart-line-info"><b>{product.name}</b><small>{product.category} · Cantidad {quantity}</small><strong>{formatPrice(product.price * quantity)}</strong></div><button className="remove-link" onClick={() => removeLine(product.id)}>Quitar</button></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><b>{formatPrice(subtotal)}</b></div><small>Envío calculado en el siguiente paso.</small><button className="button button-dark full-button" onClick={startCheckout}>Continuar con la compra <span>→</span></button><p>Checkout demostrativo, sin cobro real.</p></div></> : <div className="cart-empty"><span>＋</span><h3>Tu bolsa está vacía</h3><p>Encuentra algo que te inspire.</p><button className="button button-dark" onClick={() => setCartOpen(false)}>Volver al catálogo</button></div>}</aside></div>}
+    {checkoutOpen && <div className="overlay"><section className="checkout-modal"><button className="close-button modal-close" onClick={() => setCheckoutOpen(false)} aria-label="Cerrar checkout">×</button>{purchaseDone ? <div className="success-state"><span>✓</span><p className="eyebrow">PEDIDO DE PRUEBA</p><h2>¡Gracias por explorar!</h2><p>La compra se registró solo como demostración. No se realizó ningún cobro ni se enviará un pedido real.</p><button className="button button-dark" onClick={() => { setCheckoutOpen(false); setPurchaseDone(false); }}>Volver a la tienda</button></div> : <><p className="eyebrow">ÚLTIMO PASO · DEMOSTRACIÓN</p><h2>Completa tu pedido de prueba.</h2><p className="modal-intro">No ingreses datos reales: este checkout no procesa pagos.</p><div className="checkout-total"><span>Total referencial</span><strong>{formatPrice(subtotal)}</strong></div><form onSubmit={completeDemoPurchase} className="checkout-form"><label>Nombre de demostración<input required placeholder="Nombre del cliente" /></label><label>Correo de prueba<input required type="email" placeholder="correo@ejemplo.com" /></label><button className="button button-dark full-button">Simular compra <span>→</span></button></form><p className="secure-note">◈ Datos ficticios únicamente · sin pasarela de pago</p></>}</section></div>}
+    <div className="demo-note">{mode === "demo" ? "Modo demostración · datos guardados en este navegador" : "Catálogo conectado a Supabase"}</div>
+  </main>;
+}
