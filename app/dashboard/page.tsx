@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatPrice, Product } from "@/lib/products";
+import { LogoutButton } from "@/app/components/logout-button";
 
 type EventRow = { event: string; at: string };
 type Order = { id: string; total: number; createdAt: string; quantity: number };
@@ -71,13 +72,194 @@ export default function DashboardPage() {
     { label: "Vistas de producto", value: metrics.views, color: "#bba7ff" },
     { label: "Añadidos a bolsa", value: metrics.adds, color: "#9274ec" },
     { label: "Inicio de checkout", value: metrics.checkouts, color: "#6c4ecb" },
-    { label: "Compras demo", value: metrics.purchases, color: "#37246f" }
+    { label: "Pedidos registrados", value: metrics.purchases, color: "#37246f" }
+  ].map((step, index, stages) => ({
+    ...step,
+    rate: index === 0 || !stages[index - 1].value
+      ? null
+      : Math.round((step.value / stages[index - 1].value) * 100)
+  }));
+  const stageRates = [
+    { label: "Vistas → bolsa", rate: funnel[1].rate },
+    { label: "Bolsa → checkout", rate: funnel[2].rate },
+    { label: "Checkout → pedido", rate: funnel[3].rate }
   ];
+  const lowStockProducts = products.filter((product) => product.stock <= 5);
+  const sortedProducts = [...products].sort((a, b) => a.stock - b.stock);
+  const maxStock = Math.max(...products.map((product) => Number(product.stock || 0)), 1);
+  const recommendations: { title: string; detail: string; href: string; tone: "warning" | "info" }[] = [];
 
-  return <main className="dashboard-page"><header className="admin-top"><Link className="brand" href="/"><span className="brand-mark">n.</span><span>NEXO</span></Link><div><Link href="/admin">Administración</Link><Link href="/">Volver a la tienda ↗</Link></div></header><section className="dashboard-intro"><div><p className="eyebrow">ANALÍTICA · COMERCIO ELECTRÓNICO</p><h1>Decisiones con datos.</h1><p>Revisa actividad, existencias y acciones prioritarias para la tienda.</p></div><div className="period-pill"><span>●</span> {ga ? "CSV de GA4" : "Actividad de este navegador"}</div></section>
-    <section className="panel" style={{marginBottom: 24}}><h2>Fuente de medición</h2><p>{ga ? `Exportación GA4: ${sourceFile}. Los indicadores corresponden al período elegido al exportar el archivo.` : "Actividad local de prueba. No representa a todos los visitantes de la tienda."}</p><p>Importa el CSV del informe de eventos de GA4 para analizar sus recuentos. Esta carga es manual y no se actualiza automáticamente.</p><label>Importar eventos de GA4 <input type="file" accept=".csv,text/csv" onChange={e => { const file = e.target.files?.[0]; if(file) void importCsv(file); }} /></label> <button onClick={() => {setGa(null); setSourceFile("");}}>Ver pruebas locales</button><p role="alert">{importError}</p><a href="https://analytics.google.com/analytics/web/#/a414226964p566744820/" target="_blank" rel="noreferrer">Abrir propiedad Nexo en GA4 ↗</a></section>
-    <section className="metric-grid"><article className="metric-card"><span>Vistas de producto</span><strong>{metrics.views}</strong><small>Interés en productos</small><i>↗</i></article><article className="metric-card"><span>Añadidos a bolsa</span><strong>{metrics.adds}</strong><small>Intenciones de compra</small><i>↗</i></article><article className="metric-card"><span>Relación compras/vistas</span><strong>{metrics.conv}%</strong><small>Recuento de eventos; no es conversión de usuarios</small><i>↗</i></article><article className="metric-card"><span>Ingresos simulados</span><strong>{ga ? "—" : formatPrice(metrics.revenue)}</strong><small>{ga ? "Importe no incluido en el CSV de eventos" : `${orders.length} pedidos locales de prueba`}</small><i>↗</i></article></section>
-    <section className="dashboard-panels"><article className="panel funnel-panel"><div className="panel-title"><div><p className="eyebrow">RECORRIDO DE COMPRA</p><h2>Actividad por etapa</h2></div><span>{ga ? "GA4 · CSV" : "Eventos locales"}</span></div><div className="funnel-list">{funnel.map((step) => <div className="funnel-row" key={step.label}><div className="funnel-label"><span>{step.label}</span><b>{step.value}</b></div><div className="funnel-track"><span style={{ width: `${Math.max(step.value ? 4 : 0, (step.value / max) * 100)}%`, background: step.color }} /></div></div>)}</div><div className="panel-foot"><span>Indicador de decisión</span><b>Recuentos agregados, no un embudo secuencial: un usuario puede repetir eventos o añadir sin abrir el producto.</b></div></article><article className="panel inventory-panel"><div className="panel-title"><div><p className="eyebrow">OPERACIÓN · CATÁLOGO</p><h2>Estado del inventario</h2><p>{inventoryStatus}</p></div><Link href="/admin">Gestionar ↗</Link></div><div className="inventory-summary"><div><span>Unidades disponibles</span><strong>{metrics.stock}</strong></div><div><span>Productos activos</span><strong>{products.length}</strong></div></div><div className="stock-list">{[...products].sort((a,b) => a.stock - b.stock).map((product) => <div key={product.id}><span>{product.name}</span><span className="stock-meter"><i style={{ width: `${Math.min(100, product.stock * 8)}%` }} /></span><b>{product.stock}</b></div>)}</div><div className="panel-foot"><span>Indicador de decisión</span><b>{products.filter(p => p.stock <= 5).length} productos con stock de 5 unidades o menos. Revisar reposición antes de promocionarlos.</b></div></article></section>
-    <section className="dashboard-panels second-panels"><article className="panel"><div className="panel-title"><div><p className="eyebrow">ACTIVIDAD</p><h2>Últimos eventos locales</h2></div><span>{events.length} registros</span></div><div className="event-table">{events.slice(-6).reverse().map((event, i) => <div key={`${event.at}-${i}`}><span className="event-dot" /><b>{event.event}</b><small>{new Date(event.at).toLocaleString("es-PE")}</small></div>)}{!events.length && <p className="no-data">Aún no hay actividad. Explora el catálogo, añade un producto a la bolsa y prueba el checkout.</p>}</div></article><article className="panel decision-panel"><p className="eyebrow">LECTURA DEL NEGOCIO</p><h2>¿Qué acción tomar?</h2><ul><li><b>Validar interés:</b> compara vistas de producto entre períodos antes de cambiar campañas.</li><li><b>Muchos añadidos, pocas compras:</b> simplifica el checkout y aclara entregas y pagos.</li><li><b>Stock bajo:</b> prioriza reposición según las vistas y las bolsas.</li></ul><Link className="button button-dark" href="/admin">Actualizar catálogo →</Link></article></section>
-    <footer className="dashboard-footer"><span>NEXO / E-BUSINESS Y ANALÍTICA WEB</span><span>El dashboard no presenta datos reales de ventas.</span></footer></main>;
+  if (lowStockProducts.length) {
+    recommendations.push({
+      title: `Revisar ${lowStockProducts.length} producto${lowStockProducts.length === 1 ? "" : "s"} con stock bajo`,
+      detail: "Prioriza la reposición antes de impulsar su promoción.",
+      href: "/admin",
+      tone: "warning"
+    });
+  }
+  if (metrics.checkouts > metrics.purchases && metrics.checkouts > 0) {
+    recommendations.push({
+      title: "Hay inicios de compra sin pedido registrado",
+      detail: "Revisa la claridad de los pasos de compra, pagos y entrega.",
+      href: "/",
+      tone: "info"
+    });
+  } else if (metrics.adds > 0 && metrics.checkouts === 0) {
+    recommendations.push({
+      title: "Los productos añadidos no avanzan al checkout",
+      detail: "Comprueba que el acceso al carrito y las condiciones de entrega sean fáciles de encontrar.",
+      href: "/",
+      tone: "info"
+    });
+  }
+  if (!metrics.views) {
+    recommendations.push({
+      title: "Aún no hay vistas de producto registradas",
+      detail: "Explora el catálogo para verificar la medición o importa un informe de GA4.",
+      href: "#fuente-datos",
+      tone: "info"
+    });
+  }
+
+  const eventLabels: Record<string, string> = {
+    view_item: "Vista de producto",
+    add_to_cart: "Añadido a bolsa",
+    begin_checkout: "Inicio de checkout",
+    demo_purchase: "Pedido de prueba",
+    intencion_compra: "Intención de compra"
+  };
+
+  return <main className="dashboard-page dashboard-shell">
+    <header className="admin-top dashboard-topbar">
+      <Link className="brand" href="/"><span className="brand-mark">n.</span><span>NEXO</span></Link>
+      <div><Link href="/admin">Administración</Link><Link href="/">Volver a la tienda ↗</Link><LogoutButton isAdmin className="admin-logout-button" /></div>
+    </header>
+
+    <section className="dashboard-heading">
+      <div>
+        <p className="eyebrow">ANALÍTICA · COMERCIO ELECTRÓNICO</p>
+        <h1>Panel de control</h1>
+        <p>Actividad, conversión e inventario para priorizar tus siguientes acciones.</p>
+      </div>
+      <div className="dashboard-heading-actions">
+        <span className="dashboard-source-badge"><i />{ga ? "Informe GA4 importado" : "Datos de este navegador"}</span>
+        <Link className="dashboard-manage-link" href="/admin">Gestionar catálogo <span>↗</span></Link>
+      </div>
+    </section>
+
+    <section className="dashboard-source-strip" id="fuente-datos">
+      <div className="dashboard-source-copy">
+        <span className="dashboard-source-icon">↗</span>
+        <div>
+          <strong>Fuente de datos</strong>
+          <p>{ga ? `CSV: ${sourceFile}. Recuentos del período seleccionado en GA4.` : "Actividad local de prueba; no representa a todos los visitantes."}</p>
+        </div>
+      </div>
+      <div className="dashboard-source-actions">
+        <label className="dashboard-import-button" htmlFor="ga4-import">Importar CSV de GA4<input id="ga4-import" type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); }} /></label>
+        {ga && <button className="dashboard-reset-button" onClick={() => { setGa(null); setSourceFile(""); }}>Ver actividad local</button>}
+        <a href="https://analytics.google.com/analytics/web/#/a414226964p566744820/" target="_blank" rel="noreferrer">Abrir GA4 ↗</a>
+      </div>
+      {importError && <p className="dashboard-import-error" role="alert">{importError}</p>}
+    </section>
+
+    <section className="dashboard-kpi-grid" aria-label="Indicadores principales">
+      <article className="dashboard-kpi">
+        <div><span>Vistas de producto</span><i>◉</i></div>
+        <strong>{metrics.views}</strong>
+        <small>Interés registrado en el catálogo</small>
+      </article>
+      <article className="dashboard-kpi">
+        <div><span>Añadidos a bolsa</span><i>＋</i></div>
+        <strong>{metrics.adds}</strong>
+        <small>{metrics.views ? `${Math.round(metrics.adds / metrics.views * 100)}% respecto a vistas` : "Intenciones de compra registradas"}</small>
+      </article>
+      <article className="dashboard-kpi">
+        <div><span>Inicios de checkout</span><i>→</i></div>
+        <strong>{metrics.checkouts}</strong>
+        <small>Clientes que iniciaron el proceso</small>
+      </article>
+      <article className="dashboard-kpi dashboard-kpi-highlight">
+        <div><span>Ingresos locales</span><i>↗</i></div>
+        <strong>{ga ? "—" : formatPrice(metrics.revenue)}</strong>
+        <small>{ga ? "Importe no incluido en el CSV" : `${orders.length} pedidos guardados en este navegador`} · {metrics.purchases} eventos de pedido · {metrics.conv}% vistas a pedido</small>
+      </article>
+    </section>
+
+    <section className="dashboard-overview-grid">
+      <article className="dashboard-card dashboard-funnel-card">
+        <div className="dashboard-card-heading">
+          <div><p className="eyebrow">RECORRIDO DE COMPRA</p><h2>Actividad por etapa</h2></div>
+          <span className="dashboard-card-tag">{ga ? "GA4 · CSV" : "Local"}</span>
+        </div>
+        <div className="dashboard-funnel">
+          {funnel.map((step) => <div className="dashboard-funnel-row" key={step.label}>
+            <div className="dashboard-funnel-copy">
+              <span>{step.label}</span><strong>{step.value}</strong>
+            </div>
+            <div className="dashboard-funnel-track"><i style={{ width: `${Math.max(step.value ? 4 : 0, (step.value / max) * 100)}%`, background: step.color }} /></div>
+          </div>)}
+        </div>
+        <div className="dashboard-stage-rates">
+          {stageRates.map((stage) => <div key={stage.label}><span>{stage.label}</span><strong>{stage.rate === null ? "—" : `${stage.rate}%`}</strong></div>)}
+        </div>
+        <p className="dashboard-chart-note">Los eventos son recuentos, no usuarios únicos; una persona puede generar varios.</p>
+      </article>
+
+      <article className="dashboard-card dashboard-stock-card">
+        <div className="dashboard-card-heading">
+          <div><p className="eyebrow">OPERACIÓN · CATÁLOGO</p><h2>Estado del inventario</h2></div>
+          <Link className="dashboard-card-link" href="/admin">Gestionar ↗</Link>
+        </div>
+        <div className="dashboard-stock-summary">
+          <div><strong>{metrics.stock}</strong><span>unidades disponibles</span></div>
+          <div><strong>{products.length}</strong><span>productos en catálogo</span></div>
+          <div className={lowStockProducts.length ? "dashboard-low-stock active" : "dashboard-low-stock"}><strong>{lowStockProducts.length}</strong><span>con 5 unidades o menos</span></div>
+        </div>
+        <div className="dashboard-stock-list">
+          {sortedProducts.slice(0, 6).map((product) => <div className="dashboard-stock-row" key={product.id}>
+            <span className="dashboard-stock-name" title={product.name}>{product.name}</span>
+            <span className="dashboard-stock-track"><i style={{ width: `${Math.min(100, (product.stock / maxStock) * 100)}%` }} /></span>
+            <strong className={product.stock <= 5 ? "low" : ""}>{product.stock}</strong>
+          </div>)}
+          {!products.length && <p className="dashboard-empty-state">No hay productos para mostrar.</p>}
+        </div>
+        <p className="dashboard-chart-note">Inventario: {inventoryStatus.toLowerCase()}.</p>
+      </article>
+    </section>
+
+    <section className="dashboard-lower-grid">
+      <article className="dashboard-card dashboard-activity-card">
+        <div className="dashboard-card-heading">
+          <div><p className="eyebrow">ACTIVIDAD RECIENTE</p><h2>Últimos eventos locales</h2></div>
+          <span className="dashboard-card-tag">{events.length} registros</span>
+        </div>
+        <div className="dashboard-event-list">
+          {events.slice(-6).reverse().map((event, index) => <div className="dashboard-event-row" key={`${event.at}-${index}`}>
+            <span className="dashboard-event-dot" />
+            <strong>{eventLabels[event.event] || event.event.replace(/_/g, " ")}</strong>
+            <time dateTime={event.at}>{new Date(event.at).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" })}</time>
+          </div>)}
+          {!events.length && <div className="dashboard-activity-empty"><span>◷</span><strong>Aún no hay eventos locales</strong><p>Explora productos y añade uno a la bolsa para ver el recorrido de compra.</p><Link href="/">Ir al catálogo ↗</Link></div>}
+        </div>
+      </article>
+
+      <article className="dashboard-card dashboard-decisions-card">
+        <div className="dashboard-card-heading">
+          <div><p className="eyebrow">SIGUIENTES ACCIONES</p><h2>Qué conviene revisar</h2></div>
+          <span className="dashboard-decision-icon">✦</span>
+        </div>
+        <div className="dashboard-recommendations">
+          {recommendations.map((recommendation) => <div className={`dashboard-recommendation ${recommendation.tone}`} key={recommendation.title}>
+            <span>{recommendation.tone === "warning" ? "!" : "↗"}</span>
+            <div><strong>{recommendation.title}</strong><p>{recommendation.detail}</p></div>
+            <Link href={recommendation.href} aria-label={`Revisar: ${recommendation.title}`}>↗</Link>
+          </div>)}
+          {!recommendations.length && <p className="dashboard-empty-state">No se detectan alertas prioritarias con los datos actuales. Continúa revisando el catálogo y la actividad.</p>}
+        </div>
+      </article>
+    </section>
+
+    <footer className="dashboard-footer"><span>NEXO / E-BUSINESS Y ANALÍTICA WEB</span><span>Indicadores de demostración y actividad local; no son ventas reales.</span></footer>
+  </main>;
 }

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { categories, demoProducts, formatPrice, Product } from "@/lib/products";
+import { LogoutButton } from "@/app/components/logout-button";
 
 type Mode = "demo" | "database";
 const KEY = "nexo-products";
@@ -33,6 +34,7 @@ export default function AdminPage() {
     event.preventDefault();
     const response = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
     if (!response.ok) { setMessage("Usuario o clave incorrectos. Revisa ADMIN_USER y ADMIN_API_KEY en Vercel."); return; }
+    localStorage.setItem("nexo-demo-session", JSON.stringify({ role: "administrador", username: username.trim() }));
     setAdminReady(true); setPassword(""); setMessage("");
   }
 
@@ -93,7 +95,7 @@ export default function AdminPage() {
     }
   }
 
-  return <main className="admin-page"><header className="admin-top"><Link className="brand" href="/"><span className="brand-mark">n.</span><span>NEXO</span></Link><div><Link href="/dashboard">Dashboard</Link><Link href="/">Volver a la tienda ↗</Link></div></header>
+  return <main className="admin-page"><header className="admin-top"><Link className="brand" href="/"><span className="brand-mark">n.</span><span>NEXO</span></Link><div><Link href="/dashboard">Dashboard</Link><Link href="/">Volver a la tienda ↗</Link><LogoutButton isAdmin className="admin-logout-button" /></div></header>
     <section className="admin-intro"><p className="eyebrow">CENTRO DE CONTROL · {mode === "demo" ? "MODO DEMOSTRACIÓN" : "SUPABASE"}</p><h1>Administra tu catálogo.</h1><p>Agrega, edita y actualiza productos de la colección Nexo Select.</p></section>
     {!adminReady && <form className="admin-login" onSubmit={login}><div><p className="eyebrow">ACCESO DE ADMINISTRADOR</p><h2>Inicia sesión para gestionar</h2><p>Usa el usuario y la clave configurados por el propietario.</p></div><div><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Usuario administrador" required /><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Clave de administrador" required /><button className="button button-dark">Entrar →</button>{message && <p className="admin-message">{message}</p>}</div></form>}
     {adminReady && <div className="admin-layout"><section className="admin-form-card"><div className="admin-card-heading"><div><p className="eyebrow">{editing ? "EDITAR PRODUCTO" : "NUEVO PRODUCTO"}</p><h2>{editing ? "Actualiza los detalles." : "Añade a la colección."}</h2></div><span>01 / CRUD</span></div><form onSubmit={save} className="product-form"><label>Nombre del producto<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={90} placeholder="Ej. iPhone 16" /></label><div className="form-two"><label>Categoría<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{categories.filter((c) => c !== "Todos").map((c) => <option key={c}>{c}</option>)}</select></label><label>Precio referencial (S/)<input type="number" min="0" step="1" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></label></div><div className="form-two"><label>Stock<input type="number" min="0" step="1" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} required /></label><label>Ilustración<select value={form.visual} onChange={(e) => setForm({ ...form, visual: e.target.value })}><option value="phone">Teléfono</option><option value="laptop">Laptop</option><option value="tablet">Tablet</option><option value="audio">Audio</option><option value="watch">Reloj</option></select></label></div><label>Imagen del producto<input type="file" accept="image/*" onChange={(e) => chooseImage(e.target.files?.[0])} disabled={imageBusy} /><small>Hasta 4 MB. {mode === "demo" ? "Se conserva en este navegador." : "Se almacena en Supabase Storage."}</small></label>{form.image && <div className="admin-image-preview"><img src={form.image} alt="Vista previa de imagen del producto" /><button type="button" className="text-button" onClick={() => setForm({ ...form, image: "" })}>Quitar imagen</button></div>}<label>Descripción<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} maxLength={220} placeholder="Describe brevemente el producto" /></label><div className="form-actions"><button className="button button-dark" disabled={imageBusy}>{editing ? "Guardar cambios" : "Crear producto"} <span>→</span></button>{editing && <button type="button" className="button button-outline" onClick={() => { setEditing(null); setForm(blank()); }}>Cancelar</button>}</div>{message && <p className="admin-message">{message}</p>}</form></section>
