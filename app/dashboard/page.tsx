@@ -6,7 +6,19 @@ import { formatPrice, Product } from "@/lib/products";
 import { LogoutButton } from "@/app/components/logout-button";
 
 type EventRow = { event: string; at: string };
-type Order = { id: string; total: number; createdAt: string; quantity: number };
+type Order = {
+  id: string;
+  total: number;
+  createdAt: string;
+  quantity: number;
+  customerName?: string;
+  email?: string;
+  address?: string;
+  district?: string;
+  reference?: string;
+  phone?: string;
+  status?: number;
+};
 
 export default function DashboardPage() {
   const [events, setEvents] = useState<EventRow[]>([]);
@@ -54,6 +66,12 @@ export default function DashboardPage() {
       setInventoryStatus(data.mode === "database" ? "Inventario de Supabase" : "Catálogo de demostración");
     }).catch(() => setInventoryStatus("No se pudo consultar el inventario. Recarga para reintentar."));
   }, []);
+
+  function updateOrderStatus(id: string, status: number) {
+    const next = orders.map((order) => order.id === id ? { ...order, status } : order);
+    setOrders(next);
+    localStorage.setItem("nexo-orders", JSON.stringify(next));
+  }
 
   const metrics = useMemo(() => {
     const count = (name: string) => ga ? (ga[name] || 0) : events.filter((event) => event.event === name).length;
@@ -226,6 +244,29 @@ export default function DashboardPage() {
         </div>
         <p className="dashboard-chart-note">Inventario: {inventoryStatus.toLowerCase()}.</p>
       </article>
+    </section>
+
+    <section className="dashboard-card dashboard-orders-card">
+      <div className="dashboard-card-heading">
+        <div><p className="eyebrow">OPERACIÓN · PEDIDOS</p><h2>Seguimiento de pedidos</h2></div>
+        <span className="dashboard-card-tag">{orders.length} pedidos</span>
+      </div>
+      {orders.length ? <div className="dashboard-orders-list">{[...orders].reverse().map((order) => {
+        const status = Math.min(Math.max(Number(order.status || 0), 0), 3);
+        return <article className="dashboard-order-row" key={order.id}>
+          <div><strong>{order.id}</strong><small>{order.customerName || "Cliente"} · {order.quantity} artículo(s)</small></div>
+          <div className="dashboard-order-address"><span>{order.address || "Sin dirección"}{order.district ? `, ${order.district}` : ""}</span>{order.phone && <small>Tel. {order.phone}</small>}</div>
+          <strong>{formatPrice(order.total)}</strong>
+          <label>Estado
+            <select value={status} onChange={(event) => updateOrderStatus(order.id, Number(event.target.value))}>
+              <option value={0}>Confirmado</option>
+              <option value={1}>Preparando</option>
+              <option value={2}>En camino</option>
+              <option value={3}>Entregado</option>
+            </select>
+          </label>
+        </article>;
+      })}</div> : <p className="dashboard-empty-state">No hay pedidos registrados todavía.</p>}
     </section>
 
     <section className="dashboard-lower-grid">
