@@ -5,9 +5,9 @@ import "./globals.css";
 const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
 
 export const metadata: Metadata = {
-  title: "Nexo | Tienda demostrativa de tecnología",
-  description: "Explora un catálogo demostrativo de productos Apple, conoce la experiencia de compra digital y revisa las políticas de Nexo.",
-  keywords: ["catálogo Apple", "tienda de tecnología", "e-commerce académico", "Nexo", "analítica web"],
+  title: "Nexo | Tecnología seleccionada",
+  description: "Explora en Nexo una selección de productos de tecnología, revisa sus características y conoce las opciones de atención y soporte.",
+  keywords: ["productos de tecnología", "catálogo Apple", "Nexo", "soporte de tecnología"],
   openGraph: {
     title: "Nexo | Tecnología para tus ideas",
     description: "Una experiencia de e-business y analítica web para explorar productos de tecnología.",

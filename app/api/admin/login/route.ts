@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminCookie, hasDatabase } from "@/lib/admin-auth";
+import { getAdminCookie } from "@/lib/admin-auth";
 
 export async function POST(request: NextRequest) {
-  if (!hasDatabase()) return NextResponse.json({ error: "El modo de demostración no requiere inicio de sesión." }, { status: 400 });
-  const { password } = await request.json();
+  const { username, password } = await request.json();
   const secret = process.env.ADMIN_API_KEY;
-  if (!secret || typeof password !== "string" || password !== secret) {
+  const adminUser = process.env.ADMIN_USER || "admin";
+  if (!secret || typeof username !== "string" || username !== adminUser || typeof password !== "string" || password !== secret) {
     return NextResponse.json({ error: "Clave incorrecta." }, { status: 401 });
   }
   const cookie = getAdminCookie(secret);
