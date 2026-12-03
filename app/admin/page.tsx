@@ -20,6 +20,9 @@ export default function AdminPage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    fetch("/api/admin/login").then((response) => response.json()).then((data) => {
+      if (data.authenticated) setAdminReady(true);
+    }).catch(() => setAdminReady(false));
     fetch("/api/products").then((r) => r.json()).then((data) => {
       setMode(data.mode);
       setProducts(data.mode === "demo" && localStorage.getItem(KEY) ? JSON.parse(localStorage.getItem(KEY)!) : data.products);

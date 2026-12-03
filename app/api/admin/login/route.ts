@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminCookie } from "@/lib/admin-auth";
+import { getAdminCookie, hasAdminSession } from "@/lib/admin-auth";
+
+export function GET(request: NextRequest) {
+  return NextResponse.json({ authenticated: hasAdminSession(request) });
+}
 
 export async function POST(request: NextRequest) {
   const { username, password } = await request.json();

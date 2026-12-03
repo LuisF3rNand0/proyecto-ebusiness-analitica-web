@@ -27,6 +27,7 @@ export default function AccessPage() {
       if (role === "administrador") {
         const response = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
         if (!response.ok) throw new Error("Usuario o clave de administrador incorrectos. Revisa las variables ADMIN_USER y ADMIN_API_KEY.");
+        localStorage.setItem("nexo-demo-session", JSON.stringify({ role: "administrador", username: username.trim() }));
         window.location.assign("/admin"); return;
       }
       const normalized = username.trim().toLowerCase();

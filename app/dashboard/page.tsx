@@ -41,6 +41,9 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
+    fetch("/api/admin/login").then((response) => response.json()).then((data) => {
+      if (!data.authenticated) window.location.replace("/acceso");
+    }).catch(() => window.location.replace("/acceso"));
     setEvents(JSON.parse(localStorage.getItem("nexo-events") || "[]"));
     setOrders(JSON.parse(localStorage.getItem("nexo-orders") || "[]"));
     fetch("/api/products", { cache: "no-store" }).then(async response => {
