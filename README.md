@@ -5,7 +5,10 @@ Aplicación académica de comercio electrónico construida con **Next.js y TypeS
 ## Funcionalidades
 
 - Catálogo con búsqueda y filtros por categoría.
+- Fichas con fotografías referenciales de productos Apple.
 - Bolsa y checkout de demostración, sin procesamiento de pagos.
+- Opciones visuales simuladas para Yape, Plin y Visa; no solicita claves, OTP ni datos de tarjeta.
+- Páginas de soporte, términos, envío, garantía, cambios, privacidad y Libro de Reclamaciones demostrativo.
 - CRUD administrativo de productos.
 - Modo demo que conserva los cambios en el navegador actual.
 - Integración opcional con Supabase para compartir catálogo y guardar el CRUD.
@@ -28,8 +31,12 @@ Abre `http://localhost:3000`. Sin las variables de Supabase, la tienda funciona 
 
 1. Crea un proyecto Supabase.
 2. Ejecuta `supabase/schema.sql` en el SQL Editor.
-3. Define estas variables en `.env.local` y en Vercel: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `ADMIN_API_KEY`.
-4. La clave de servicio solo se usa en el servidor. La política RLS permite lectura pública del catálogo.
+3. Define estas variables en `.env.local` y en Vercel:
+   - `SUPABASE_URL`: URL del proyecto.
+   - `SUPABASE_SERVICE_ROLE_KEY`: clave secreta de servidor. Nunca usarla con el prefijo `NEXT_PUBLIC_`.
+   - `ADMIN_API_KEY`: clave privada para el acceso CRUD.
+4. En el entorno de despliegue, la API utiliza la clave de servicio solo desde el servidor; la política RLS permite lectura pública del catálogo.
+5. Configura `NEXT_PUBLIC_WHATSAPP_NUMBER=51979996147` en `.env.local` y Vercel para mostrar el acceso directo a atención.
 
 ## Google Tag Manager y GA4
 
@@ -37,12 +44,18 @@ Abre `http://localhost:3000`. Sin las variables de Supabase, la tienda funciona 
 2. Añade `NEXT_PUBLIC_GTM_ID` con el ID del contenedor, por ejemplo `GTM-XXXXXXX`.
 3. En GTM, configura una etiqueta de Google/GA4 con el ID de medición de GA4 y activa las variables de capa de datos.
 4. Crea etiquetas de evento GA4 para `view_item_list`, `view_item`, `add_to_cart`, `begin_checkout`, `search`, `generate_lead` e `intencion_compra`, con activadores de evento personalizado del mismo nombre.
-5. `demo_purchase` se mantiene como evento personalizado marcado como demostración; no se registra como una compra real.
-6. Valida los eventos con Vista previa de GTM / Tag Assistant y DebugView de GA4.
+5. `demo_purchase` se mantiene como evento personalizado y está marcado como demostración; no se registra como una compra real ni debe usarse para reportar ventas reales.
+6. Valida los eventos con Vista previa de GTM / Tag Assistant y DebugView de GA4. Publica el contenedor cuando la configuración esté revisada.
+
+El código envía los eventos con una capa `ecommerce` que incluye moneda PEN y parámetros del artículo. Las capturas de GTM/GA4 y Looker Studio deben tomarse después de configurar los IDs y recolectar actividad de prueba.
+La selección de un medio de pago puede generar `payment_method_selected` como interacción demostrativa; no confirma ni procesa un pago.
 
 ## Publicación en Vercel
 
-Importa el repositorio privado `LuisF3rNand0/proyecto-ebusiness-analitica-web` en Vercel, añade las variables de entorno y despliega. Sin configuración de Supabase, el sitio utiliza los datos de demostración locales.
+1. Importa el repositorio privado `LuisF3rNand0/proyecto-ebusiness-analitica-web` en Vercel.
+2. Añade las variables de entorno para GTM y, cuando esté lista la base de datos, las variables privadas de Supabase y `ADMIN_API_KEY`.
+3. Añade `NEXT_PUBLIC_WHATSAPP_NUMBER=51979996147` para habilitar el enlace de WhatsApp.
+4. Despliega y revisa catálogo, CRUD, eventos, soporte y checkout simulado desde la URL pública.
 
 ## Relación con el informe del curso
 
