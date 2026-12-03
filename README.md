@@ -10,6 +10,8 @@ Aplicación académica de comercio electrónico construida con **Next.js y TypeS
 - Opciones visuales simuladas para Yape, Plin y Visa; no solicita claves, OTP ni datos de tarjeta.
 - Páginas de soporte, términos, envío, garantía, cambios, privacidad y Libro de Reclamaciones demostrativo.
 - CRUD administrativo de productos.
+- Acceso separado para clientes y administración: el cliente crea una cuenta de demostración; el acceso de administrador usa credenciales privadas.
+- Carga de imágenes para el catálogo; en modo demo se conserva localmente y con Supabase se usa Storage.
 - Modo demo que conserva los cambios en el navegador actual.
 - Integración opcional con Supabase para compartir catálogo y guardar el CRUD.
 - Eventos de comercio para Google Tag Manager y GA4.
@@ -34,9 +36,14 @@ Abre `http://localhost:3000`. Sin las variables de Supabase, la tienda funciona 
 3. Define estas variables en `.env.local` y en Vercel:
    - `SUPABASE_URL`: URL del proyecto.
    - `SUPABASE_SERVICE_ROLE_KEY`: clave secreta de servidor. Nunca usarla con el prefijo `NEXT_PUBLIC_`.
-   - `ADMIN_API_KEY`: clave privada para el acceso CRUD.
-4. En el entorno de despliegue, la API utiliza la clave de servicio solo desde el servidor; la política RLS permite lectura pública del catálogo.
-5. Configura `NEXT_PUBLIC_WHATSAPP_NUMBER=51979996147` en `.env.local` y Vercel para mostrar el acceso directo a atención.
+   - `SUPABASE_STORAGE_BUCKET`: bucket público de Storage para las fotos (por defecto `product-images`).
+   - `ADMIN_USER`: usuario privado de administración (por defecto `admin`).
+   - `ADMIN_API_KEY`: contraseña privada de administración. Nunca se comparte con clientes.
+4. El script crea la columna para URL de imagen y el bucket de Storage; vuelve a ejecutarlo en proyectos existentes para aplicar esos cambios.
+5. En el entorno de despliegue, la API utiliza la clave de servicio solo desde el servidor; la política RLS permite lectura pública del catálogo.
+6. Configura `NEXT_PUBLIC_WHATSAPP_NUMBER=51979996147` en `.env.local` y Vercel para mostrar el acceso directo a atención.
+
+Las cuentas de cliente de esta versión son demostrativas y se guardan en el navegador usado para registrarse. El acceso de administración se crea al configurar `ADMIN_USER` y `ADMIN_API_KEY` en Vercel; no se permite que cualquier visitante se registre como administrador. Para guardar fotos en producción, el bucket configurado debe ser público para lectura y la clave de servicio se usa solo en el servidor.
 
 ## Google Tag Manager y GA4
 

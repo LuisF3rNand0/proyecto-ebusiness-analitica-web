@@ -9,7 +9,8 @@ const safe = (product: Product) => ({
   price: Number(product.price),
   stock: Number(product.stock),
   description: product.description,
-  visual: product.visual || "phone"
+  visual: product.visual || "phone",
+  image: product.image || ""
 });
 
 export async function GET() {

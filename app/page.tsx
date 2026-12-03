@@ -116,7 +116,7 @@ export default function StorePage() {
     <header className="site-header">
       <Link className="brand" href="/" aria-label="Nexo, inicio"><span className="brand-mark">n.</span><span>NEXO</span></Link>
       <nav className="main-nav"><a href="#catalogo">Catálogo</a><a href="#beneficios">Experiencia</a><Link href="/informacion">Ayuda y políticas</Link><Link href="/dashboard">Analítica</Link></nav>
-      <div className="header-actions"><Link href="/admin" className="admin-link">Administrar</Link><button className="cart-button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${itemCount} artículos`}>Bolsa <span>{itemCount}</span></button></div>
+      <div className="header-actions"><Link href="/acceso" className="admin-link">Ingresar</Link><button className="cart-button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${itemCount} artículos`}>Bolsa <span>{itemCount}</span></button></div>
     </header>
 
     <section className="hero">

@@ -8,8 +8,11 @@ create table if not exists public.products (
   stock integer not null default 0 check (stock >= 0),
   description text not null default '',
   visual text not null default 'phone',
+  image text not null default '',
   created_at timestamptz not null default now()
 );
+
+alter table public.products add column if not exists image text not null default '';
 
 alter table public.products enable row level security;
 drop policy if exists "Public can read products" on public.products;
@@ -22,4 +25,8 @@ insert into public.products (id, name, category, price, stock, description, visu
 ('ipad-air','iPad Air','iPad',3299,7,'Una pantalla versátil para tomar notas, dibujar y disfrutar contenido.','tablet'),
 ('airpods-pro','AirPods Pro','Audio',1099,12,'Audio inmersivo con cancelación de ruido para tus rutinas.','audio'),
 ('apple-watch','Apple Watch','Relojes',1699,6,'Actividad, notificaciones y herramientas de bienestar en tu muñeca.','watch')
+on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
 on conflict (id) do nothing;
